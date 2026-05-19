@@ -1,0 +1,391 @@
+{
+  "utilisateur": {
+    "id": 1,
+    "nom": "Benali",
+    "prenom": "Eya",
+    "email": "eya@budgetflow.tn",
+    "motDePasse": "1234",
+    "typeProfile": "PARENT",
+    "dateInscription": "2025-01-01"
+  },
+  "depenses": [
+    {
+      "id": "ad7a",
+      "description": "Courses magazin",
+      "montant": 20,
+      "date": "2026-05-15",
+      "estImprevue": false,
+      "periodeId": "37e4",
+      "categorieId": "ALIMENTATION"
+    },
+    {
+      "id": "ce04",
+      "description": "ss",
+      "montant": 27,
+      "date": "2026-05-15",
+      "estImprevue": false,
+      "periodeId": "37e4",
+      "categorieId": "ALIMENTATION"
+    },
+    {
+      "id": "d22b",
+      "description": "ww",
+      "montant": 3,
+      "date": "2026-05-15",
+      "estImprevue": false,
+      "periodeId": "37e4",
+      "categorieId": "Animaux"
+    },
+    {
+      "id": "2eeb",
+      "description": "ww",
+      "montant": 250,
+      "date": "2026-05-16",
+      "estImprevue": true,
+      "periodeId": "37e4",
+      "categorieId": "IMPREVUE"
+    },
+    {
+      "id": "f61b",
+      "description": "xx",
+      "montant": 250,
+      "date": "2026-05-17",
+      "estImprevue": true,
+      "periodeId": "43e1",
+      "categorieId": "IMPREVUE"
+    },
+    {
+      "id": "7175",
+      "description": "qq",
+      "montant": 250,
+      "date": "2026-05-17",
+      "estImprevue": true,
+      "periodeId": "43e1",
+      "categorieId": "IMPREVUE"
+    },
+    {
+      "id": "8181",
+      "description": "ww",
+      "montant": 10,
+      "date": "2026-05-19",
+      "estImprevue": false,
+      "periodeId": "a1e5",
+      "categorieId": "Abonnements"
+    },
+    {
+      "id": "9e42",
+      "description": "xxx",
+      "montant": 250,
+      "date": "2026-05-19",
+      "estImprevue": true,
+      "periodeId": "a1e5",
+      "categorieId": "IMPREVUE"
+    }
+  ],
+  "categories": [
+    {
+      "id": "LOGEMENT",
+      "nom": "Logement",
+      "estParDefaut": true,
+      "utilisateurId": null
+    },
+    {
+      "id": "TRANSPORT",
+      "nom": "Transport",
+      "estParDefaut": true,
+      "utilisateurId": null
+    },
+    {
+      "id": "ALIMENTATION",
+      "nom": "Alimentation",
+      "estParDefaut": true,
+      "utilisateurId": null
+    },
+    {
+      "id": "LOISIRS",
+      "nom": "Loisirs",
+      "estParDefaut": true,
+      "utilisateurId": null
+    },
+    {
+      "id": "SANTE",
+      "nom": "Santé",
+      "estParDefaut": true,
+      "utilisateurId": null
+    },
+    {
+      "id": "Animaux",
+      "nom": "Animaux",
+      "estParDefaut": false,
+      "utilisateurId": 1
+    },
+    {
+      "id": "Abonnements",
+      "nom": "Abonnements",
+      "estParDefaut": false,
+      "utilisateurId": 1
+    }
+  ],
+  "periodes": [
+    {
+      "id": "37e4",
+      "dateDebut": "2026-05-15",
+      "dateFin": "2026-06-17",
+      "budgetTotal": 3000,
+      "statut": "TERMINE",
+      "utilisateurId": 1,
+      "lignes": [
+        {
+          "categorieId": "ALIMENTATION",
+          "nom": "Alimentation",
+          "pourcentage": 29,
+          "montantAlloue": 800.25
+        },
+        {
+          "categorieId": "LOGEMENT",
+          "nom": "Logement",
+          "pourcentage": 25.4,
+          "montantAlloue": 697.5
+        },
+        {
+          "categorieId": "TRANSPORT",
+          "nom": "Transport",
+          "pourcentage": 14.5,
+          "montantAlloue": 398.25
+        },
+        {
+          "categorieId": "Animaux",
+          "nom": "Animaux",
+          "pourcentage": 10.9,
+          "montantAlloue": 299.5
+        },
+        {
+          "categorieId": "Abonnements",
+          "nom": "Abonnements",
+          "pourcentage": 10.9,
+          "montantAlloue": 299.25
+        },
+        {
+          "categorieId": "LOISIRS",
+          "nom": "Loisirs",
+          "pourcentage": 5.8,
+          "montantAlloue": 159.25
+        },
+        {
+          "categorieId": "SANTE",
+          "nom": "Santé",
+          "pourcentage": 3.6,
+          "montantAlloue": 98.75
+        }
+      ]
+    },
+    {
+      "id": "cc83",
+      "dateDebut": "2026-05-14",
+      "dateFin": "2026-07-14",
+      "budgetTotal": 3000,
+      "statut": "TERMINE",
+      "utilisateurId": 1,
+      "lignes": [
+        {
+          "categorieId": "Abonnements",
+          "nom": "Abonnements",
+          "pourcentage": 28.4,
+          "montantAlloue": 852
+        },
+        {
+          "categorieId": "LOGEMENT",
+          "nom": "Logement",
+          "pourcentage": 20.7,
+          "montantAlloue": 621
+        },
+        {
+          "categorieId": "Animaux",
+          "nom": "Animaux",
+          "pourcentage": 20.7,
+          "montantAlloue": 621
+        },
+        {
+          "categorieId": "ALIMENTATION",
+          "nom": "Alimentation",
+          "pourcentage": 11.8,
+          "montantAlloue": 354
+        },
+        {
+          "categorieId": "LOISIRS",
+          "nom": "Loisirs",
+          "pourcentage": 10.7,
+          "montantAlloue": 321
+        },
+        {
+          "categorieId": "TRANSPORT",
+          "nom": "Transport",
+          "pourcentage": 4.7,
+          "montantAlloue": 141
+        },
+        {
+          "categorieId": "SANTE",
+          "nom": "Santé",
+          "pourcentage": 3,
+          "montantAlloue": 90
+        }
+      ]
+    },
+    {
+      "id": "43e1",
+      "dateDebut": "2026-05-10",
+      "dateFin": "2026-06-10",
+      "budgetTotal": 2000,
+      "statut": "TERMINE",
+      "utilisateurId": 1,
+      "lignes": [
+        {
+          "categorieId": "LOGEMENT",
+          "nom": "Logement",
+          "pourcentage": 28.5,
+          "montantAlloue": 427.4
+        },
+        {
+          "categorieId": "musique",
+          "nom": "musique",
+          "pourcentage": 20.3,
+          "montantAlloue": 304.43
+        },
+        {
+          "categorieId": "TRANSPORT",
+          "nom": "Transport",
+          "pourcentage": 16.3,
+          "montantAlloue": 244.44
+        },
+        {
+          "categorieId": "ALIMENTATION",
+          "nom": "Alimentation",
+          "pourcentage": 16.3,
+          "montantAlloue": 244.44
+        },
+        {
+          "categorieId": "SANTE",
+          "nom": "Santé",
+          "pourcentage": 12.2,
+          "montantAlloue": 182.96
+        },
+        {
+          "categorieId": "LOISIRS",
+          "nom": "Loisirs",
+          "pourcentage": 6.5,
+          "montantAlloue": 97.47
+        }
+      ]
+    },
+    {
+      "id": "a1e5",
+      "dateDebut": "2026-05-10",
+      "dateFin": "2026-11-11",
+      "budgetTotal": 2000,
+      "statut": "ACTIF",
+      "utilisateurId": 1,
+      "lignes": [
+        {
+          "categorieId": "Abonnements",
+          "nom": "Abonnements",
+          "pourcentage": 28.4,
+          "montantAlloue": 498
+        },
+        {
+          "categorieId": "LOGEMENT",
+          "nom": "Logement",
+          "pourcentage": 20.7,
+          "montantAlloue": 362
+        },
+        {
+          "categorieId": "Animaux",
+          "nom": "Animaux",
+          "pourcentage": 20.7,
+          "montantAlloue": 362
+        },
+        {
+          "categorieId": "ALIMENTATION",
+          "nom": "Alimentation",
+          "pourcentage": 11.8,
+          "montantAlloue": 206.25
+        },
+        {
+          "categorieId": "LOISIRS",
+          "nom": "Loisirs",
+          "pourcentage": 10.7,
+          "montantAlloue": 187
+        },
+        {
+          "categorieId": "TRANSPORT",
+          "nom": "Transport",
+          "pourcentage": 4.7,
+          "montantAlloue": 82.25
+        },
+        {
+          "categorieId": "SANTE",
+          "nom": "Santé",
+          "pourcentage": 3,
+          "montantAlloue": 52.5
+        }
+      ]
+    },
+    {
+      "id": "8eeb",
+      "dateDebut": "111111-11-11",
+      "dateFin": "111111-12-11",
+      "budgetTotal": 2000,
+      "statut": "SIMULATION",
+      "utilisateurId": 1,
+      "lignes": [
+        {
+          "categorieId": "Abonnements",
+          "nom": "Abonnements",
+          "pourcentage": 28.4,
+          "montantAlloue": 568
+        },
+        {
+          "categorieId": "LOGEMENT",
+          "nom": "Logement",
+          "pourcentage": 20.7,
+          "montantAlloue": 414
+        },
+        {
+          "categorieId": "Animaux",
+          "nom": "Animaux",
+          "pourcentage": 20.7,
+          "montantAlloue": 414
+        },
+        {
+          "categorieId": "ALIMENTATION",
+          "nom": "Alimentation",
+          "pourcentage": 11.8,
+          "montantAlloue": 236
+        },
+        {
+          "categorieId": "LOISIRS",
+          "nom": "Loisirs",
+          "pourcentage": 10.7,
+          "montantAlloue": 214
+        },
+        {
+          "categorieId": "TRANSPORT",
+          "nom": "Transport",
+          "pourcentage": 4.7,
+          "montantAlloue": 94
+        },
+        {
+          "categorieId": "SANTE",
+          "nom": "Santé",
+          "pourcentage": 3,
+          "montantAlloue": 60
+        },
+        {
+          "categorieId": "xx",
+          "nom": "xx",
+          "pourcentage": 15,
+          "montantAlloue": 300
+        }
+      ]
+    }
+  ]
+}

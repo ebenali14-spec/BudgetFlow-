@@ -1,0 +1,155 @@
+<div class="bdi-page">
+
+  <button class="bdi-back" (click)="retour()">
+    <i class="bi bi-arrow-left"></i> Retour à la période
+  </button>
+
+  @if (loadingData) {
+    <div class="bdi-skeleton-header"></div>
+    <div class="bdi-card"><div class="bdi-skeleton-row"></div><div class="bdi-skeleton-row short"></div></div>
+  }
+
+  @if (!loadingData) {
+
+    <!-- HEADER -->
+    <div class="bdi-header">
+      <div class="bdi-header-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div>
+       <h1 class="bdi-title">
+  @if (modeEdition) { Modifier la dépense imprévue }
+  @else { Dépense imprévue }
+</h1>
+        <p class="bdi-subtitle">
+          Le montant sera réparti sur toutes vos catégories
+          proportionnellement à leur budget restant.
+        </p>
+      </div>
+    </div>
+
+    @if (erreur) {
+      <div class="bdi-alert-error"><i class="bi bi-exclamation-triangle-fill"></i> {{ erreur }}</div>
+    }
+
+    <!-- ══════════════════════════════════════════════════════
+         FORMULAIRE
+    ══════════════════════════════════════════════════════ -->
+    <div class="bdi-card">
+      <div class="bdi-section-label">Détails de la dépense</div>
+
+      @if (erreurForm) {
+        <div class="bdi-alert-error" style="margin-bottom:.9rem">
+          <i class="bi bi-exclamation-triangle-fill"></i> {{ erreurForm }}
+        </div>
+      }
+
+      <div class="bdi-field">
+        <div class="bdi-label">Description</div>
+        <input type="text" class="bdi-input"
+               [(ngModel)]="description"
+               (ngModelChange)="simulationPrete = false"
+               placeholder="ex: Réparation voiture, Médecin urgent…" />
+      </div>
+
+      <div class="bdi-field">
+        <div class="bdi-label">Montant</div>
+        <div class="bdi-addon-wrap">
+          <input type="number" class="bdi-input bdi-input-addon"
+                 [(ngModel)]="montant"
+                 (ngModelChange)="simulationPrete = false"
+                 placeholder="0" min="0" />
+          <span class="bdi-addon">DT</span>
+        </div>
+        <div class="bdi-field-hint">
+          Budget global restant : <strong>{{ totalRestant > 0 ? (totalRestant | number:'1.0-2') : '—' }} DT</strong>
+        </div>
+      </div>
+
+      <button class="bdi-btn-simulate bdi-btn-full" (click)="calculerSimulation()">
+        <i class="bi bi-calculator"></i> Simuler la répartition
+      </button>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════
+         RÉSULTAT SIMULATION
+    ══════════════════════════════════════════════════════ -->
+    @if (simulationPrete) {
+      <div class="bdi-card bdi-card-result">
+
+        <div class="bdi-result-header">
+          <div class="bdi-section-label" style="margin:0">Impact par catégorie</div>
+          <div class="bdi-result-total">
+            <span class="bdi-result-total-label">Total déduit</span>
+            <span class="bdi-result-total-val">{{ montant | number:'1.0-2' }} DT</span>
+          </div>
+        </div>
+
+        <div class="bdi-impact-list">
+          @for (li of lignesImpact; track li.categorieId) {
+            <div class="bdi-impact-row">
+
+              <!-- Couleur + Nom -->
+              <div class="bdi-impact-left">
+                <span class="bdi-impact-dot" [style.background]="couleur(li.categorieId)"></span>
+                <div class="bdi-impact-info">
+                  <span class="bdi-impact-nom">{{ li.nom }}</span>
+                  <span class="bdi-impact-sub">
+                    {{ li.montantRestant | number:'1.0-2' }} DT restant avant
+                  </span>
+                </div>
+              </div>
+
+              <!-- Contribution -->
+              <div class="bdi-impact-right">
+                <div class="bdi-impact-nums">
+                  <span class="bdi-impact-pct">{{ li.pourcentage }}%</span>
+                  <span class="bdi-impact-impute">− {{ li.montantImpute | number:'1.0-2' }} DT</span>
+                </div>
+                <div class="bdi-impact-reste"
+                     [class.bdi-reste-warn]="li.resteApres < 50">
+                  Reste : {{ li.resteApres | number:'1.0-2' }} DT
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Barre avant/après -->
+            <div class="bdi-impact-bar-wrap">
+              <div class="bdi-impact-bar-track">
+                <!-- Portion restante après -->
+                <div class="bdi-impact-bar-fill after"
+                     [style.width.%]="li.resteApres / li.montantRestant * 100"
+                     [style.background]="couleur(li.categorieId)"
+                     style="opacity:0.5">
+                </div>
+                <!-- Portion imputée (overlay) -->
+                <div class="bdi-impact-bar-fill imputed"
+                     [style.width.%]="li.montantImpute / li.montantRestant * 100"
+                     [style.background]="'#c0392b'">
+                </div>
+              </div>
+              <div class="bdi-bar-legend">
+                <span class="bdi-legend-dot" style="background:#c0392b"></span> Déduit
+                <span class="bdi-legend-dot" [style.background]="couleur(li.categorieId)" style="opacity:.6;margin-left:8px"></span> Restant
+              </div>
+            </div>
+
+          }
+        </div>
+
+        <!-- Actions -->
+        <div class="bdi-result-actions">
+          <button class="bdi-btn-secondary" (click)="simulationPrete = false">
+            <i class="bi bi-arrow-counterclockwise"></i> Modifier
+          </button>
+          <button class="bdi-btn-confirm" (click)="enregistrer()" [disabled]="loading">
+            @if (loading) { <span class="bdi-spinner"></span> Enregistrement... }
+            @else { <i class="bi bi-check-lg"></i> Confirmer la dépense }
+          </button>
+        </div>
+
+      </div>
+    }
+
+  }
+
+</div>

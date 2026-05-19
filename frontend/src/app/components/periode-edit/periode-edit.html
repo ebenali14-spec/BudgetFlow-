@@ -14,11 +14,12 @@
 
   @if (!loadingData) {
 
-    <!-- HEADER -->
     <div class="bfe-header">
       <div>
         <h1 class="bfe-title">
           @if (periodeEnCours) { Période en cours }
+          @else if (periodeOriginale?.statut === 'SIMULATION') { Simulation }
+          @else if (estLectureSeule) { Consultation }
           @else { Modifier la période }
         </h1>
         <p class="bfe-subtitle">ID #{{ form.id }}</p>
@@ -32,16 +33,18 @@
       </span>
     </div>
 
-    @if (erreur) { <div class="bfe-alert-error"><i class="bi bi-exclamation-triangle-fill"></i> {{ erreur }}</div> }
-    @if (alerte) { <div class="bfe-alert-warn"><i class="bi bi-info-circle-fill"></i> {{ alerte }}</div> }
-
+    @if (erreur) {
+      <div class="bfe-alert-error"><i class="bi bi-exclamation-triangle-fill"></i> {{ erreur }}</div>
+    }
+    @if (alerte) {
+      <div class="bfe-alert-warn"><i class="bi bi-info-circle-fill"></i> {{ alerte }}</div>
+    }
     @if (estLectureSeule) {
       <div class="bfe-alert-warn">
         <i class="bi bi-lock-fill"></i>
         Période {{ periodeOriginale?.statut === 'TERMINE' ? 'terminée' : 'désactivée' }} — consultation uniquement.
       </div>
     }
-
     @if (periodeEnCours) {
       <div class="bfe-alert-info">
         <i class="bi bi-play-circle-fill"></i>
@@ -50,11 +53,10 @@
     }
 
     <!-- ══════════════════════════════════════════════════════
-         INFOS GÉNÉRALES (toujours affiché, locked si en cours)
+         INFOS GÉNÉRALES
     ══════════════════════════════════════════════════════ -->
     <div class="bfe-card">
       <div class="bfe-section-label">Informations de base</div>
-
       <div class="bfe-row-2">
         <div class="bfe-field">
           <div class="bfe-label">Date de début</div>
@@ -69,14 +71,14 @@
                  [class.invalid]="submitted && !form.dateFin" />
         </div>
       </div>
-
       @if (dureeCalculee > 0) {
         <div class="bfe-duree" [class.bfe-duree-warn]="dureeCalculee < 7">
           <i class="bi bi-hourglass-split"></i> {{ dureeCalculee }} jours
-          @if (dureeChangee) { <span class="bfe-duree-diff">({{ dureeOriginale }}j → {{ dureeCalculee }}j)</span> }
+          @if (dureeChangee) {
+            <span class="bfe-duree-diff">({{ dureeOriginale }}j → {{ dureeCalculee }}j)</span>
+          }
         </div>
       }
-
       <div class="bfe-field">
         <div class="bfe-label">Budget total</div>
         <div class="bfe-addon-wrap">
@@ -87,7 +89,7 @@
                  [class.invalid]="submitted && (!form.budgetTotal || form.budgetTotal <= 0)" />
           <span class="bfe-addon">DT</span>
         </div>
-        @if (!periodeEnCours && periodeOriginale && form.budgetTotal !== periodeOriginale.budgetTotal) {
+        @if (!periodeEnCours && !estLectureSeule && periodeOriginale && form.budgetTotal !== periodeOriginale.budgetTotal) {
           <span class="bfe-changed-hint">
             <i class="bi bi-arrow-left-right"></i> Avant : {{ periodeOriginale.budgetTotal | number:'1.0-0' }} DT
           </span>
@@ -96,17 +98,49 @@
     </div>
 
     <!-- ══════════════════════════════════════════════════════
-         CAS 1 : PÉRIODE EN COURS → GRID CATÉGORIES
+         CAS 1 : PÉRIODE EN COURS → STATS + GRID + IMPRÉVUES
     ══════════════════════════════════════════════════════ -->
     @if (periodeEnCours && lignes.length > 0) {
+
       <div class="bfe-card">
-        <div class="bfe-section-label">Catégories budgétaires</div>
+        <div class="bfe-cat-section-header">
+          <div class="bfe-section-label" style="margin:0">Catégories budgétaires</div>
+          <button class="bfe-btn-imprevue" (click)="allerDepenseImprevue()">
+            <i class="bi bi-exclamation-triangle-fill"></i> Dépense imprévue
+          </button>
+        </div>
+
+        <div class="bfe-global-stats">
+          <div class="bfe-global-stat">
+            <span class="bfe-global-stat-label">Budget total</span>
+            <span class="bfe-global-stat-val">{{ form.budgetTotal | number:'1.0-0' }} DT</span>
+          </div>
+          <div class="bfe-global-stat" [class.bfe-stat-danger]="budgetRestantGlobal < 0">
+            <span class="bfe-global-stat-label">Restant global</span>
+            <span class="bfe-global-stat-val">{{ budgetRestantGlobal | number:'1.0-0' }} DT</span>
+          </div>
+          <div class="bfe-global-stat">
+            <span class="bfe-global-stat-label">Dépensé</span>
+            <span class="bfe-global-stat-val">{{ totalDepense | number:'1.0-0' }} DT</span>
+          </div>
+          <div class="bfe-global-stat">
+            <span class="bfe-global-stat-label">Consommé</span>
+            <span class="bfe-global-stat-val">{{ pourcentageGlobalConsomme }}%</span>
+          </div>
+        </div>
+
+        <div class="bfe-global-bar-wrap">
+          <div class="bfe-global-bar-track">
+            <div class="bfe-global-bar-fill"
+                 [style.width.%]="pourcentageGlobalConsomme"
+                 [style.background]="pourcentageGlobalConsomme >= 100 ? '#c0392b' : '#1e3a5f'">
+            </div>
+          </div>
+        </div>
 
         <div class="bfe-cat-grid">
           @for (ligne of lignes; track ligne.categorieId) {
             <div class="bfe-cat-card">
-
-              <!-- Badge type -->
               <div class="bfe-cat-card-top">
                 @if (QUESTIONS_DEFAULT[ligne.categorieId]) {
                   <span class="bfe-tag-default">Par défaut</span>
@@ -115,41 +149,72 @@
                 }
                 <span class="bfe-cat-pct">{{ ligne.pourcentage }}%</span>
               </div>
-
-              <!-- Nom -->
               <div class="bfe-cat-card-nom">{{ ligne.nom }}</div>
-
-              <!-- Couleur dot + barre -->
               <div class="bfe-cat-card-bar-track">
                 <div class="bfe-cat-card-bar-fill"
-                     [style.width.%]="ligne.pourcentage"
-                     [style.background]="couleurCategorie(ligne.categorieId)">
+                     [style.width.%]="ligne.montantAlloue > 0 ? (montantDepenseCategorie(ligne.categorieId) / ligne.montantAlloue * 100) : 0"
+                     [style.background]="montantRestantCategorie(ligne) <= 0 ? '#c0392b' : couleurCategorie(ligne.categorieId)">
                 </div>
               </div>
-
-              <!-- Montants -->
-              <div class="bfe-cat-card-amounts">
-                <div class="bfe-cat-card-amount-main">
-                  {{ ligne.montantAlloue | number:'1.0-0' }} <span class="bfe-dt">DT</span>
+              <div class="bfe-cat-amounts-row">
+                <div>
+                  <div class="bfe-cat-card-amount-label">Alloué</div>
+                  <div class="bfe-cat-card-amount-main">
+                    {{ ligne.montantAlloue | number:'1.0-0' }} <span class="bfe-dt">DT</span>
+                  </div>
                 </div>
-                <div class="bfe-cat-card-amount-label">budget alloué</div>
-                
+                <div class="bfe-cat-amounts-sep">|</div>
+                <div [class.bfe-restant-danger]="montantRestantCategorie(ligne) <= 0">
+                  <div class="bfe-cat-card-amount-label">Restant</div>
+                  <div class="bfe-cat-card-amount-main">
+                    {{ montantRestantCategorie(ligne) | number:'1.0-0' }} <span class="bfe-dt">DT</span>
+                  </div>
+                </div>
               </div>
-
-              <!-- Bouton accéder -->
-              <button class="bfe-btn-acceder"
-                      (click)="accederCategorie(ligne)">
+              <button class="bfe-btn-acceder" (click)="accederCategorie(ligne)">
                 Accéder <i class="bi bi-arrow-right"></i>
               </button>
-
             </div>
           }
         </div>
       </div>
+
+@if (depensesImprevues.length > 0) {
+  <div class="bfe-card">
+    <div class="bfe-section-label">Dépenses imprévues ({{ depensesImprevues.length }})</div>
+    @for (dep of depensesImprevues; track dep.id) {
+      <div class="bfe-imprevue-row">
+        <div class="bfe-imprevue-left">
+          <span class="bfe-imprevue-icon"><i class="bi bi-exclamation-triangle-fill"></i></span>
+          <div class="bfe-imprevue-info">
+            <span class="bfe-imprevue-desc">{{ dep.description }}</span>
+            <span class="bfe-imprevue-meta">{{ dep.date }}</span>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="bfe-imprevue-montant">{{ dep.montant | number:'1.0-2' }} DT</span>
+          @if (dep.date === todayStr) {
+            <button class="bfe-btn-imprevue-edit" (click)="modifierImprevue(dep)">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="bfe-btn-imprevue-delete" (click)="supprimerImprevue(dep)">
+              <i class="bi bi-trash3"></i>
+            </button>
+          }
+        </div>
+      </div>
+    }
+    <div class="bfe-imprevue-total">
+      <span>Total imprévues</span>
+      <span>{{ totalImprevues | number:'1.0-2' }} DT</span>
+    </div>
+  </div>
+}
+
     }
 
     <!-- ══════════════════════════════════════════════════════
-         CAS 2 : PÉRIODE PAS ENCORE COMMENCÉE → RÉPARTITION ÉDITABLE
+         CAS 2 : PAS ENCORE COMMENCÉE (ACTIF ou SIMULATION) → RÉPARTITION ÉDITABLE
     ══════════════════════════════════════════════════════ -->
     @if (!periodeEnCours && !estLectureSeule && lignes.length > 0) {
       <div class="bfe-card">
@@ -171,14 +236,14 @@
           </div>
         </div>
 
-        <!-- Barres lecture -->
         @if (!editMode) {
           <div class="bfe-bars">
             @for (ligne of lignes; track ligne.categorieId) {
               <div class="bfe-bar-row">
                 <span class="bfe-bar-label">{{ ligne.nom }}</span>
                 <div class="bfe-bar-track">
-                  <div class="bfe-bar-fill" [style.width.%]="ligne.pourcentage"
+                  <div class="bfe-bar-fill"
+                       [style.width.%]="ligne.pourcentage"
                        [style.background]="couleurCategorie(ligne.categorieId)"></div>
                 </div>
                 <span class="bfe-bar-pct">{{ ligne.pourcentage }}%</span>
@@ -188,7 +253,6 @@
           </div>
         }
 
-        <!-- Sliders edit -->
         @if (editMode) {
           <div class="bfe-edit-rows">
             @for (key of getEditKeys(); track key) {
@@ -204,7 +268,8 @@
               </div>
             }
           </div>
-          <div class="bfe-total-indicator" [class.ok]="totalEditOk"
+          <div class="bfe-total-indicator"
+               [class.ok]="totalEditOk"
                [class.over]="!totalEditOk && totalEdit > 100"
                [class.under]="!totalEditOk && totalEdit < 100">
             <span>
@@ -220,7 +285,6 @@
           </div>
         }
 
-        <!-- Questionnaire recalcul -->
         @if (showQuestionnaire && !editMode) {
           <div class="bfe-questionnaire">
             <div class="bfe-q-label">Recalculer selon vos habitudes (profil PARENT)</div>
@@ -247,7 +311,7 @@
       </div>
     }
 
-    <!-- Lecture seule : barres simples -->
+    <!-- CAS 3 : LECTURE SEULE (TERMINE / DESACTIVE) -->
     @if (estLectureSeule && lignes.length > 0) {
       <div class="bfe-card">
         <div class="bfe-section-label">Répartition</div>
@@ -256,7 +320,8 @@
             <div class="bfe-bar-row">
               <span class="bfe-bar-label">{{ ligne.nom }}</span>
               <div class="bfe-bar-track">
-                <div class="bfe-bar-fill" [style.width.%]="ligne.pourcentage"
+                <div class="bfe-bar-fill"
+                     [style.width.%]="ligne.pourcentage"
                      [style.background]="couleurCategorie(ligne.categorieId)"></div>
               </div>
               <span class="bfe-bar-pct">{{ ligne.pourcentage }}%</span>
@@ -268,26 +333,146 @@
     }
 
     <!-- ══════════════════════════════════════════════════════
-         ACTIONS (pas en cours, pas lecture seule)
+         BARRE D'ACTIONS — 1 seul bloc, conditionnel par statut
     ══════════════════════════════════════════════════════ -->
-    @if (!estLectureSeule && !periodeEnCours && !editMode) {
+    @if (!editMode) {
       <div class="bfe-card bfe-actions-card">
         <div class="bfe-actions-row">
-          <button class="bfe-btn-reset" (click)="reinitialiser()">
-            <i class="bi bi-arrow-counterclockwise"></i> Réinitialiser
-          </button>
-          <div style="display:flex;gap:10px">
-            <a routerLink="/periodes" class="bfe-btn-secondary">
-              <i class="bi bi-x-lg"></i> Annuler
-            </a>
-            <button class="bfe-btn-primary" (click)="sauvegarder()" [disabled]="loading">
-              @if (loading) { <span class="bfe-spinner"></span> Sauvegarde... }
-              @else { <i class="bi bi-check-lg"></i> Sauvegarder }
+
+          <!-- ACTIF EN COURS : Terminer + Supprimer -->
+          @if (periodeEnCours) {
+            <button class="bfe-btn-danger-outline" (click)="showModalSupprimer = true">
+              <i class="bi bi-trash3"></i> Supprimer
             </button>
-          </div>
+            <button class="bfe-btn-terminer" (click)="showModalTerminer = true">
+              <i class="bi bi-flag-fill"></i> Terminer la période
+            </button>
+          }
+
+          <!-- ACTIF PAS ENCORE COMMENCÉ : Réinitialiser + Sauvegarder + Supprimer -->
+          @if (!periodeEnCours && periodeOriginale?.statut === 'ACTIF') {
+            <button class="bfe-btn-danger-outline" (click)="showModalSupprimer = true">
+              <i class="bi bi-trash3"></i> Supprimer
+            </button>
+            <div style="display:flex;gap:8px">
+              <button class="bfe-btn-reset" (click)="reinitialiser()">
+                <i class="bi bi-arrow-counterclockwise"></i> Réinitialiser
+              </button>
+              <a routerLink="/periodes" class="bfe-btn-secondary">
+                <i class="bi bi-x-lg"></i> Annuler
+              </a>
+              <button class="bfe-btn-primary" (click)="sauvegarder()" [disabled]="loading">
+                @if (loading) { <span class="bfe-spinner"></span> } @else { <i class="bi bi-check-lg"></i> }
+                Sauvegarder
+              </button>
+            </div>
+          }
+
+          <!-- SIMULATION : Supprimer + Sauvegarder + Activer -->
+          @if (periodeOriginale?.statut === 'SIMULATION') {
+            <button class="bfe-btn-danger-outline" (click)="showModalSupprimer = true">
+              <i class="bi bi-trash3"></i> Supprimer
+            </button>
+            <div style="display:flex;gap:8px">
+              <button class="bfe-btn-reset" (click)="reinitialiser()">
+                <i class="bi bi-arrow-counterclockwise"></i> Réinitialiser
+              </button>
+              <button class="bfe-btn-primary" (click)="sauvegarder()" [disabled]="loading">
+                @if (loading) { <span class="bfe-spinner"></span> } @else { <i class="bi bi-check-lg"></i> }
+                Sauvegarder
+              </button>
+              @if (!dejaUnePeriodeActive) {
+                <button class="bfe-btn-activer" (click)="showModalActiver = true">
+                  <i class="bi bi-play-fill"></i> Activer
+                </button>
+              } @else {
+                <span class="bfe-activer-disabled" title="Une période active existe déjà">
+                  <i class="bi bi-lock-fill"></i> Activation impossible
+                </span>
+              }
+            </div>
+          }
+
+          <!-- TERMINÉE / DÉSACTIVÉE : Supprimer seulement -->
+          @if (estLectureSeule) {
+            <span></span>
+            <button class="bfe-btn-danger-outline" (click)="showModalSupprimer = true">
+              <i class="bi bi-trash3"></i> Supprimer
+            </button>
+          }
+
         </div>
       </div>
     }
 
   }
+
 </div>
+
+<!-- MODAL TERMINER -->
+@if (showModalTerminer) {
+  <div class="bfe-overlay" (click)="showModalTerminer = false">
+    <div class="bfe-modal" (click)="$event.stopPropagation()">
+      <div class="bfe-modal-icon bfe-modal-icon-warn">
+        <i class="bi bi-flag-fill"></i>
+      </div>
+      <h2 class="bfe-modal-title">Terminer la période ?</h2>
+      <p class="bfe-modal-sub">{{ resumeConsommation }}</p>
+      <p class="bfe-modal-sub" style="margin-top:.4rem">
+        Cette action est <strong>irréversible</strong> — la période passera en statut <em>Terminée</em>.
+      </p>
+      <div class="bfe-modal-actions">
+        <button class="bfe-btn-secondary" (click)="showModalTerminer = false">Annuler</button>
+        <button class="bfe-btn-terminer" (click)="terminerPeriode()" [disabled]="loading">
+          @if (loading) { <span class="bfe-spinner"></span> }
+          <i class="bi bi-flag-fill"></i> Confirmer
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL SUPPRIMER -->
+@if (showModalSupprimer) {
+  <div class="bfe-overlay" (click)="showModalSupprimer = false">
+    <div class="bfe-modal" (click)="$event.stopPropagation()">
+      <div class="bfe-modal-icon bfe-modal-icon-danger">
+        <i class="bi bi-trash3-fill"></i>
+      </div>
+      <h2 class="bfe-modal-title">Supprimer la période ?</h2>
+      <p class="bfe-modal-sub">
+        Toutes les données liées seront perdues. Cette action est <strong>irréversible</strong>.
+      </p>
+      <div class="bfe-modal-actions">
+        <button class="bfe-btn-secondary" (click)="showModalSupprimer = false">Annuler</button>
+        <button class="bfe-btn-danger" (click)="supprimerPeriode()" [disabled]="loading">
+          @if (loading) { <span class="bfe-spinner"></span> }
+          <i class="bi bi-trash3-fill"></i> Supprimer définitivement
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- MODAL ACTIVER -->
+@if (showModalActiver) {
+  <div class="bfe-overlay" (click)="showModalActiver = false">
+    <div class="bfe-modal" (click)="$event.stopPropagation()">
+      <div class="bfe-modal-icon bfe-modal-icon-success">
+        <i class="bi bi-play-fill"></i>
+      </div>
+      <h2 class="bfe-modal-title">Activer cette simulation ?</h2>
+      <p class="bfe-modal-sub">
+        Elle sera convertie en période budgétaire <strong>active</strong>.
+        Vous pourrez enregistrer vos dépenses réelles.
+      </p>
+      <div class="bfe-modal-actions">
+        <button class="bfe-btn-secondary" (click)="showModalActiver = false">Annuler</button>
+        <button class="bfe-btn-activer" (click)="activerSimulation()" [disabled]="loading">
+          @if (loading) { <span class="bfe-spinner"></span> }
+          <i class="bi bi-play-fill"></i> Activer
+        </button>
+      </div>
+    </div>
+  </div>
+}

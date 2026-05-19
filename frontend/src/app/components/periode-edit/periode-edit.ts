@@ -3,8 +3,7 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink, ActivatedRoute, Router } from '@angular/router';
 import { PeriodeService } from '../../services/periode.service';
-import { PeriodeBudgetaire, LigneBudget } from '../../models/periode.model';
-
+import { PeriodeBudgetaire, LigneBudget,Depense } from '../../models/periode.model';
 @Component({
   selector: 'app-periode-edit',
   imports: [CommonModule, DecimalPipe, FormsModule, RouterLink],
@@ -12,9 +11,17 @@ import { PeriodeBudgetaire, LigneBudget } from '../../models/periode.model';
   styleUrl: './periode-edit.css',
 })
 export class PeriodeEdit implements OnInit {
-
+depenses:        Depense[] = [];
+loadingDepenses  = false;
   readonly profil = 'PARENT';
+// ── Propriétés pour les modals ────────────────────────────────
+showModalTerminer  = false;
+showModalSupprimer = false;
+showModalActiver   = false;
+dejaUnePeriodeActive = false;
 
+// Dans ngOnInit, après this.periodeEnCours = ..., ajouter :
+//
   loadingData = true;
   loading     = false;
   submitted   = false;
@@ -63,29 +70,67 @@ export class PeriodeEdit implements OnInit {
     private periodeService: PeriodeService
   ) {}
 
-  ngOnInit(): void {
-    const id = this.route.snapshot.paramMap.get('id');
-    if (!id) {
-      this.erreur = 'Identifiant de période manquant.';
+ngOnInit(): void {
+  const id = this.route.snapshot.paramMap.get('id');
+  if (!id) { this.erreur = 'Identifiant manquant.'; this.loadingData = false; return; }
+
+  this.periodeService.getPeriodeById(id).subscribe({
+    next: data => {
+      this.periodeOriginale = { ...data, lignes: data.lignes ? [...data.lignes] : [] };
+      this.form             = { ...data, lignes: data.lignes ? [...data.lignes] : [] };
+      this.lignes           = data.lignes ? [...data.lignes] : [];
+
+      const today     = new Date(); today.setHours(0,0,0,0);
+      const dateDebut = new Date(data.dateDebut); dateDebut.setHours(0,0,0,0);
+      this.periodeEnCours = data.statut === 'ACTIF' && dateDebut <= today;
+
+      if (this.periodeEnCours && data.id) this.chargerDepenses(data.id);
+
+      // Vérif période active pour l'activation d'une simulation
+      this.periodeService.hasActivePeriode(1).subscribe(e => this.dejaUnePeriodeActive = e);
+
       this.loadingData = false;
-      return;
-    }
-    this.periodeService.getPeriodeById(id).subscribe({
-      next: data => {
-        this.periodeOriginale = { ...data, lignes: data.lignes ? [...data.lignes] : [] };
-        this.form             = { ...data, lignes: data.lignes ? [...data.lignes] : [] };
-        this.lignes           = data.lignes ? [...data.lignes] : [];
+    },
+    error: () => { this.erreur = 'Impossible de charger la période.'; this.loadingData = false; }
+  });
+}
+chargerDepenses(periodeId: string | number): void {
+  this.loadingDepenses = true;
+  this.periodeService.getDepensesByPeriode(periodeId).subscribe({
+    next: deps => { this.depenses = deps; this.loadingDepenses = false; },
+    error: () => { this.loadingDepenses = false; }
+  });
+}
 
-        const today     = new Date(); today.setHours(0,0,0,0);
-        const dateDebut = new Date(data.dateDebut); dateDebut.setHours(0,0,0,0);
-        this.periodeEnCours = data.statut === 'ACTIF' && dateDebut <= today;
+montantDepenseCategorie(catId: string): number {
+  return this.depenses
+    .filter(d => d.categorieId === catId)
+    .reduce((s, d) => s + d.montant, 0);
+}
 
-        this.loadingData = false;
-      },
-      error: () => { this.erreur = 'Impossible de charger la période.'; this.loadingData = false; }
-    });
-  }
+montantRestantCategorie(ligne: LigneBudget): number {
+  return Math.max(0, ligne.montantAlloue - this.montantDepenseCategorie(ligne.categorieId));
+}
 
+get depensesImprevues(): Depense[] {
+  return this.depenses.filter(d => d.estImprevue);
+}
+
+get totalDepense(): number {
+  return this.depenses.reduce((s, d) => s + d.montant, 0);
+}
+
+get budgetRestantGlobal(): number {
+  return (this.form.budgetTotal ?? 0) - this.totalDepense;
+}
+
+get pourcentageGlobalConsomme(): number {
+  if (!this.form.budgetTotal) return 0;
+  return Math.min(100, Math.round(this.totalDepense * 100 / this.form.budgetTotal));
+}
+get totalImprevues(): number {
+  return this.depensesImprevues.reduce((s, d) => s + d.montant, 0);
+}
   // ── Helpers ───────────────────────────────────────────────────
   get estLectureSeule(): boolean {
     const s = this.periodeOriginale?.statut;
@@ -198,4 +243,91 @@ export class PeriodeEdit implements OnInit {
       error: err => { this.loading = false; this.erreur = err.error?.message || 'Erreur lors de la sauvegarde.'; }
     });
   }
+allerDepenseImprevue(): void {
+  this.router.navigate(['/periodes', this.form.id, 'depense-imprevue']);
+}
+// ── Stats résumé pour modal terminer ─────────────────────────
+get resumeConsommation(): string {
+  const pct = this.pourcentageGlobalConsomme;
+  const restant = this.budgetRestantGlobal;
+  if (pct >= 100) return `Vous avez consommé la totalité du budget (${this.totalDepense.toFixed(0)} DT).`;
+  if (pct >= 80)  return `Vous avez consommé ${pct}% du budget — il reste ${restant.toFixed(0)} DT non utilisés.`;
+  return `Vous avez consommé ${pct}% du budget (${this.totalDepense.toFixed(0)} DT sur ${this.form.budgetTotal} DT).`;
+}
+
+// ── Terminer ──────────────────────────────────────────────────
+terminerPeriode(): void {
+  this.loading = true;
+  this.periodeService.updatePeriode({ ...this.form, lignes: this.lignes, statut: 'TERMINE' }).subscribe({
+    next: () => { this.loading = false; this.router.navigate(['/periodes'], { queryParams: { termine: '1' } }); },
+    error: () => { this.loading = false; this.erreur = 'Erreur lors de la clôture.'; }
+  });
+}
+
+// ── Supprimer ─────────────────────────────────────────────────
+supprimerPeriode(): void {
+  if (!this.form.id) return;
+  this.loading = true;
+  this.periodeService.deletePeriode(this.form.id).subscribe({
+    next: () => { this.loading = false; this.router.navigate(['/periodes'], { queryParams: { deleted: '1' } }); },
+    error: () => { this.loading = false; this.erreur = 'Erreur lors de la suppression.'; }
+  });
+}
+
+// ── Activer simulation ────────────────────────────────────────
+activerSimulation(): void {
+  this.loading = true;
+  this.periodeService.updatePeriode({ ...this.form, lignes: this.lignes, statut: 'ACTIF' }).subscribe({
+    next: () => { this.loading = false; this.router.navigate(['/periodes'], { queryParams: { activated: '1' } }); },
+    error: () => { this.loading = false; this.erreur = 'Erreur lors de l\'activation.'; }
+  });
+}
+get todayStr(): string {
+  const d = new Date();
+
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+}
+supprimerImprevue(dep: Depense): void {
+  if (!this.form.id) return;
+  this.loading = true;
+
+  const totalAlloue = this.lignes.reduce((s, l) => s + l.montantAlloue, 0);
+
+  const lignesMisesAJour = this.lignes.map(ligne => {
+    const part = totalAlloue > 0
+      ? Math.round(dep.montant * (ligne.montantAlloue / totalAlloue) * 100) / 100
+      : 0;
+    return {
+      ...ligne,
+      montantAlloue: Math.round((ligne.montantAlloue + part) * 100) / 100,
+    };
+  });
+
+  const periodeMiseAJour = { ...this.form, lignes: lignesMisesAJour };
+
+  this.periodeService.updatePeriode(periodeMiseAJour).subscribe({
+    next: () => {
+      this.periodeService.deleteDepense(dep.id!).subscribe({
+        next: () => {
+          this.lignes = lignesMisesAJour;
+          this.form = periodeMiseAJour;
+          this.depenses = this.depenses.filter(d => d.id !== dep.id);
+          this.loading = false;
+        },
+        error: () => { this.loading = false; this.erreur = 'Erreur lors de la suppression.'; }
+      });
+    },
+    error: () => { this.loading = false; this.erreur = 'Erreur lors de la mise à jour des catégories.'; }
+  });
+}
+
+modifierImprevue(dep: Depense): void {
+  this.router.navigate(['/periodes', this.form.id, 'depense-imprevue'], {
+    queryParams: { depenseId: dep.id }
+  });
+}
 }

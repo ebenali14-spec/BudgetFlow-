@@ -373,3 +373,104 @@
   border-radius: 9px; margin-bottom: 1.2rem;
   display: flex; align-items: center; gap: 7px;
 }
+/* ── ALERT WARN ── */
+.bfc-alert-warn {
+  background: var(--warn-l); border: 1px solid #f0d9b0; color: var(--warn);
+  font-size: 0.8rem; font-weight: 500; padding: 10px 14px;
+  border-radius: 9px; margin-bottom: 1.2rem;
+  display: flex; align-items: center; gap: 7px;
+}
+
+/* ── BOUTON RETOUR CHOIX ── */
+.bfc-btn-retour-choix {
+  font-family: inherit; font-size: 0.75rem; font-weight: 600;
+  color: var(--muted); background: none; border: none;
+  cursor: pointer; padding: 0; margin-bottom: 0.8rem;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: color 0.15s;
+}
+.bfc-btn-retour-choix:hover { color: var(--navy); }
+
+/* ══════════════════════════════════════════════════════════
+   CHOIX DU CHEMIN
+══════════════════════════════════════════════════════════ */
+.bfc-chemin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+@media (max-width: 560px) { .bfc-chemin-grid { grid-template-columns: 1fr; } }
+
+.bfc-chemin-card {
+  font-family: inherit;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 18px 16px; border: 1.5px solid var(--border);
+  border-radius: 14px; background: var(--bg);
+  cursor: pointer; text-align: left; transition: all 0.18s;
+  position: relative;
+}
+.bfc-chemin-card:hover:not(.bfc-chemin-disabled) {
+  border-color: var(--accent); background: var(--accent-l);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(30,58,95,0.08);
+}
+.bfc-chemin-disabled {
+  opacity: 0.5; cursor: not-allowed;
+}
+
+.bfc-chemin-icon  { font-size: 1.6rem; }
+.bfc-chemin-titre { font-size: 0.88rem; font-weight: 700; color: var(--navy); }
+.bfc-chemin-desc  { font-size: 0.72rem; color: var(--muted); line-height: 1.5; flex: 1; }
+
+.bfc-chemin-arrow {
+  font-size: 1rem; color: var(--accent); font-weight: 700; align-self: flex-end;
+}
+.bfc-chemin-unavail {
+  font-size: 0.65rem; color: var(--danger); font-weight: 600;
+  background: var(--danger-l); padding: 2px 8px; border-radius: 4px;
+  align-self: flex-start;
+}
+
+/* ══════════════════════════════════════════════════════════
+   LISTE PÉRIODES (chemins B et C)
+══════════════════════════════════════════════════════════ */
+.bfc-periode-list { display: flex; flex-direction: column; gap: 8px; }
+
+.bfc-periode-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 16px; border: 1.5px solid var(--border);
+  border-radius: 10px; background: var(--bg);
+  cursor: pointer; transition: all 0.15s;
+}
+.bfc-periode-item:hover { border-color: var(--accent); background: var(--accent-l); }
+.bfc-periode-selected { border-color: var(--accent) !important; background: var(--accent-l) !important; }
+
+.bfc-periode-item-left   { display: flex; flex-direction: column; gap: 3px; }
+.bfc-periode-item-dates  { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+.bfc-periode-item-budget { font-size: 0.7rem; color: var(--muted); }
+.bfc-periode-check       { font-size: 1.1rem; color: var(--accent); }
+/* ── CATÉGORIES PERSO EXCLUABLES ── */
+.bfc-perso-exclusion {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 10px; padding: 12px 14px; margin-bottom: 1.2rem;
+}
+.bfc-perso-exclusion-label {
+  font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: var(--muted);
+  display: flex; align-items: center; gap: 6px; margin-bottom: 10px;
+}
+.bfc-perso-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.bfc-perso-chip {
+  font-family: inherit; font-size: 0.75rem; font-weight: 600;
+  padding: 6px 12px; border-radius: 20px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 5px;
+  transition: all 0.15s;
+  border: 1.5px solid var(--accent); background: var(--accent-l); color: var(--accent);
+}
+.bfc-perso-chip:hover { opacity: 0.8; }
+.bfc-perso-chip.exclue {
+  border-color: var(--border); background: transparent; color: var(--muted);
+  text-decoration: line-through;
+}
+.bfc-perso-chip.exclue:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }

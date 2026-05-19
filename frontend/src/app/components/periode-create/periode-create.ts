@@ -4,17 +4,17 @@ import { CommonModule, DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { PeriodeService } from '../../services/periode.service';
 import { CategorieService } from '../../services/categorieService/categorie-service';
+import { PeriodeBudgetaire } from '../../models/periode.model';
 
 interface CategorieUI {
   id: string;
   nom: string;
   estParDefaut: boolean;
-  reponse?: string;       // catégories default
-  frequence?: string;     // catégories perso
+  reponse?: string;
+  frequence?: string;
   essentialite?: string;
   montantNiveau?: string;
   exclue: boolean;
-  scoreManuel?: number;   // score custom si édition manuelle
 }
 
 interface LigneRepartition {
@@ -24,6 +24,8 @@ interface LigneRepartition {
   montantAlloue: number;
 }
 
+type Chemin = 'choix' | 'questionnaire' | 'ancienne' | 'simulation';
+
 @Component({
   selector: 'app-periode-create',
   imports: [CommonModule, DecimalPipe, FormsModule, RouterLink],
@@ -31,44 +33,62 @@ interface LigneRepartition {
   styleUrl: './periode-create.css',
 })
 export class PeriodeCreate implements OnInit {
-
+get hasCategoresPerso(): boolean {
+  return this.categories.some(c => !c.estParDefaut);
+}
   readonly userId = 1;
 
-  // ── Step 1 : infos de base ────────────────────────────────────
+  // ── Infos générales ───────────────────────────────────────────
   form = {
     dateDebut:   '',
     dateFin:     '',
     budgetTotal: null as number | null,
     statut:      'ACTIF' as string,
   };
-  submitted    = false;
-  erreur       = '';
-  loading      = false;
+  submitted = false;
+  erreur    = '';
+  loading   = false;
 
-  // ── Step 2 : questionnaire ────────────────────────────────────
+  dejaUnePeriodeActive = false;
+
+  // ── Navigation 3 chemins ──────────────────────────────────────
+  // 'choix' = on choisit le chemin
+  // 'questionnaire' = on répond aux questions
+  // 'ancienne' = on choisit une ancienne période terminée
+  // 'simulation' = on choisit une simulation
+  chemin: Chemin = 'choix';
+
+  // infos générales complètes ?
+  get infosCompletes(): boolean {
+    return !!this.form.dateDebut && !!this.form.dateFin &&
+           !!this.form.budgetTotal && this.form.budgetTotal > 0 &&
+           this.dureeCalculee >= 7;
+  }
+
+  // ── Chemin questionnaire ──────────────────────────────────────
   profil: 'ETUDIANT' | 'PARENT' | 'SEUL' = 'PARENT';
   categories: CategorieUI[] = [];
 
-  // modal ajout catégorie perso
-  modalVisible   = false;
-  modalErreur    = '';
+  modalVisible      = false;
+  modalErreur       = '';
   nouvelleCategorie = { nom: '', frequence: '', essentialite: '', montantNiveau: '' };
 
-  // ── Step 3 : répartition ──────────────────────────────────────
-  repartition: LigneRepartition[] = [];
-  repartitionPrete = false;
+  // ── Chemin ancienne / simulation ──────────────────────────────
+  periodesTerminees:   PeriodeBudgetaire[] = [];
+  simulations:         PeriodeBudgetaire[] = [];
+  periodeSelectionnee: PeriodeBudgetaire | null = null;
+  loadingPeriodes      = false;
 
-  // mode édition manuelle
-  editMode    = false;
-  editValues: Record<string, number> = {};  // cat → %
-  manualMode  = false;  // true si l'user a appliqué une modif manuelle
+  // ── Répartition (commune aux 3 chemins) ───────────────────────
+  repartition:      LigneRepartition[] = [];
+  repartitionPrete  = false;
+  editMode          = false;
+  editValues:       Record<string, number> = {};
+  manualMode        = false;
 
   readonly COLORS: Record<string, string> = {
-    LOGEMENT:     '#2d6a4f',
-    TRANSPORT:    '#1a5276',
-    ALIMENTATION: '#784212',
-    LOISIRS:      '#6c3483',
-    SANTE:        '#1b4f72',
+    LOGEMENT: '#2d6a4f', TRANSPORT: '#1a5276', ALIMENTATION: '#784212',
+    LOISIRS: '#6c3483', SANTE: '#1b4f72',
   };
   readonly COLORS_CUSTOM = '#b45309';
 
@@ -107,27 +127,26 @@ export class PeriodeCreate implements OnInit {
     private router: Router
   ) {}
 
-// Ajoute cette propriété
-dejaUnePeriodeActive = false;
+  ngOnInit(): void {
+    this.categorieService.getAll().subscribe({
+      next: data => {
+        this.categories = data.map(c => ({ id: c.id, nom: c.nom, estParDefaut: c.estParDefaut, exclue: false }));
+      },
+      error: () => this.erreur = 'Impossible de charger les catégories.'
+    });
 
-// Dans ngOnInit, après le chargement des catégories, ajoute :
-ngOnInit(): void {
-  this.categorieService.getAll().subscribe({
-    next: data => {
-      this.categories = data.map(c => ({
-        id: c.id, nom: c.nom,
-        estParDefaut: c.estParDefaut,
-        exclue: false,
-      }));
-    },
-    error: () => this.erreur = 'Impossible de charger les catégories.'
-  });
+    this.periodeService.hasActivePeriode(this.userId).subscribe({
+      next: existe => this.dejaUnePeriodeActive = existe
+    });
 
-  // Vérif période active existante
-  this.periodeService.hasActivePeriode(this.userId).subscribe({
-    next: existe => this.dejaUnePeriodeActive = existe
-  });
-}
+    // Charger anciennes périodes et simulations pour les chemins alternatifs
+    this.periodeService.getPeriodesByUser(this.userId).subscribe({
+      next: periodes => {
+        this.periodesTerminees = periodes.filter(p => p.statut === 'TERMINE' && p.lignes?.length);
+        this.simulations       = periodes.filter(p => p.statut === 'SIMULATION' && p.lignes?.length);
+      }
+    });
+  }
 
   // ── Helpers ───────────────────────────────────────────────────
   get todayStr() { return new Date().toISOString().split('T')[0]; }
@@ -143,9 +162,6 @@ ngOnInit(): void {
   }
 
   get toutesRepondues(): boolean {
-    if (!this.form.dateDebut || !this.form.dateFin ||
-        !this.form.budgetTotal || this.form.budgetTotal <= 0 ||
-        this.dureeCalculee < 7) return false;
     return this.categoriesActives.every(c =>
       c.estParDefaut
         ? !!c.reponse
@@ -153,22 +169,21 @@ ngOnInit(): void {
     );
   }
 
-  couleurCategorie(catId: string): string {
-    return this.COLORS[catId] ?? this.COLORS_CUSTOM;
-  }
+  couleurCategorie(catId: string): string { return this.COLORS[catId] ?? this.COLORS_CUSTOM; }
 
-  setProfil(p: 'ETUDIANT' | 'PARENT' | 'SEUL') {
-    this.profil = 'PARENT';
-    this.categories.forEach(c => { c.reponse = undefined; c.frequence = undefined; c.essentialite = undefined; c.montantNiveau = undefined; });
-    this.repartitionPrete = false;
-    this.manualMode = false;
-    this.editMode = false;
-  }
+  // ── Navigation chemins ────────────────────────────────────────
+choisirChemin(c: Chemin): void {
+  this.chemin                 = c;
+  this.repartitionPrete       = false;
+  this.periodeSelectionnee    = null;
+  this.repartition            = [];
+  this.categoriesExcluesBCIds = new Set();
+}
 
-  onReponseChange() {
-    this.repartitionPrete = false;
-    this.manualMode = false;
-  }
+  retourChoix(): void { this.chemin = 'choix'; this.repartitionPrete = false; }
+
+  // ── Chemin questionnaire ──────────────────────────────────────
+  onReponseChange() { this.repartitionPrete = false; this.manualMode = false; }
 
   toggleExclure(cat: CategorieUI) {
     cat.exclue = !cat.exclue;
@@ -176,53 +191,64 @@ ngOnInit(): void {
     this.manualMode = false;
   }
 
-  // ── Score local ───────────────────────────────────────────────
   private calculerScores(): Record<string, number> {
     const scores: Record<string, number> = {};
     for (const c of this.categoriesActives) {
       if (c.estParDefaut) {
-        const key = `${c.id}_${this.profil}_${c.reponse}`;
-        scores[c.id] = this.SCORES[key] ?? 0;
+        scores[c.id] = this.SCORES[`${c.id}_${this.profil}_${c.reponse}`] ?? 0;
       } else {
-        const s = (this.SCORES[`CUSTOM_${c.frequence}`] ?? 0)
-                + (this.SCORES[`CUSTOM_${c.essentialite}`] ?? 0)
-                + (this.SCORES[`CUSTOM_${c.montantNiveau}`] ?? 0);
-        scores[c.nom] = s;
+        scores[c.nom] = (this.SCORES[`CUSTOM_${c.frequence}`] ?? 0)
+                      + (this.SCORES[`CUSTOM_${c.essentialite}`] ?? 0)
+                      + (this.SCORES[`CUSTOM_${c.montantNiveau}`] ?? 0);
       }
     }
     return scores;
   }
 
-  calculerRepartition() {
+  calculerRepartition(): void {
     const scores = this.calculerScores();
     const total  = Object.values(scores).reduce((a, b) => a + b, 0);
     if (total === 0) return;
 
     this.repartition = this.categoriesActives.map(c => {
       const key   = c.estParDefaut ? c.id : c.nom;
-      const score = scores[key] ?? 0;
-      const pct   = Math.round(score * 1000 / total) / 10;
+      const pct   = Math.round((scores[key] ?? 0) * 1000 / total) / 10;
       return {
-        categorieId:  c.id,
-        nom:          c.nom,
-        pourcentage:  pct,
+        categorieId:   c.id,
+        nom:           c.nom,
+        pourcentage:   pct,
         montantAlloue: Math.round(pct * (this.form.budgetTotal ?? 0)) / 100,
       };
     }).sort((a, b) => b.pourcentage - a.pourcentage);
 
     this.repartitionPrete = true;
-    this.editMode = false;
-    this.manualMode = false;
+    this.editMode         = false;
+    this.manualMode       = false;
   }
 
+  // ── Chemin ancienne / simulation ──────────────────────────────
+ selectionnerPeriode(p: PeriodeBudgetaire): void {
+  this.periodeSelectionnee      = p;
+  this.categoriesExcluesBCIds   = new Set();  // reset exclusions
+  this.repartition = (p.lignes ?? []).map(l => ({
+    categorieId:   l.categorieId,
+    nom:           l.nom,
+    pourcentage:   l.pourcentage,
+    montantAlloue: Math.round(l.pourcentage * (this.form.budgetTotal ?? 0)) / 100,
+  }));
+  this.repartitionPrete = true;
+  this.editMode         = false;
+  this.manualMode       = false;
+}
+
   // ── Édition manuelle ──────────────────────────────────────────
-  ouvrirEditMode() {
+  ouvrirEditMode(): void {
     this.editValues = {};
     this.repartition.forEach(l => { this.editValues[l.nom] = l.pourcentage; });
     this.editMode = true;
   }
 
-  fermerEditMode() { this.editMode = false; }
+  fermerEditMode(): void { this.editMode = false; }
 
   get totalEdit(): number {
     return Math.round(Object.values(this.editValues).reduce((a, b) => a + b, 0) * 10) / 10;
@@ -230,101 +256,176 @@ ngOnInit(): void {
 
   get totalEditOk(): boolean { return Math.abs(this.totalEdit - 100) < 0.1; }
 
-  onSliderChange(nom: string, val: string) {
-    this.editValues[nom] = parseFloat(val);
-  }
+  onSliderChange(nom: string, val: string): void { this.editValues[nom] = parseFloat(val); }
 
-  onInputChange(nom: string, val: string) {
+  onInputChange(nom: string, val: string): void {
     let v = parseFloat(val);
     if (isNaN(v) || v < 0) v = 0;
     if (v > 100) v = 100;
     this.editValues[nom] = v;
   }
 
-  appliquerManuel() {
+  appliquerManuel(): void {
     if (!this.totalEditOk) return;
     this.repartition = this.repartition.map(l => ({
       ...l,
-      pourcentage:  this.editValues[l.nom],
+      pourcentage:   this.editValues[l.nom],
       montantAlloue: Math.round(this.editValues[l.nom] * (this.form.budgetTotal ?? 0)) / 100,
     }));
     this.manualMode = true;
     this.editMode   = false;
   }
 
-  resetAuto() {
+  resetAuto(): void {
     const scores = this.calculerScores();
     const total  = Object.values(scores).reduce((a, b) => a + b, 0);
+    if (total === 0) return;
     this.repartition.forEach(l => {
       const key = this.categoriesActives.find(c => c.nom === l.nom)?.id ?? l.nom;
-      const pct = Math.round((scores[key] ?? 0) * 1000 / total) / 10;
-      this.editValues[l.nom] = pct;
+      this.editValues[l.nom] = Math.round((scores[key] ?? 0) * 1000 / total) / 10;
     });
     this.manualMode = false;
   }
 
+  getEditKeys(): string[] { return Object.keys(this.editValues); }
+
   // ── Modal catégorie perso ─────────────────────────────────────
-  ouvrirModal() {
+  ouvrirModal(): void {
     this.nouvelleCategorie = { nom: '', frequence: '', essentialite: '', montantNiveau: '' };
-    this.modalErreur = '';
-    this.modalVisible = true;
+    this.modalErreur       = '';
+    this.modalVisible      = true;
   }
 
-  fermerModal() { this.modalVisible = false; }
+  fermerModal(): void { this.modalVisible = false; }
 
-  ajouterCategorie() {
-    const { nom, frequence, essentialite, montantNiveau } = this.nouvelleCategorie;
-    if (!nom.trim()) { this.modalErreur = 'Le nom est requis.'; return; }
-    if (!frequence || !essentialite || !montantNiveau) { this.modalErreur = 'Répondez aux 3 questions.'; return; }
-    if (this.categories.find(c => c.nom.toLowerCase() === nom.trim().toLowerCase())) {
-      this.modalErreur = 'Cette catégorie existe déjà.'; return;
-    }
-    this.categories.push({
-      id: nom.trim(), nom: nom.trim(),
-      estParDefaut: false,
-      frequence, essentialite, montantNiveau,
-      exclue: false,
-    });
-    this.modalVisible = false;
-    this.repartitionPrete = false;
+ajouterCategorie(): void {
+  const { nom, frequence, essentialite, montantNiveau } = this.nouvelleCategorie;
+  if (!nom.trim()) { this.modalErreur = 'Le nom est requis.'; return; }
+  if (!frequence || !essentialite || !montantNiveau) { this.modalErreur = 'Répondez aux 3 questions.'; return; }
+  if (this.categories.find(c => c.nom.toLowerCase() === nom.trim().toLowerCase())) {
+    this.modalErreur = 'Cette catégorie existe déjà.'; return;
   }
 
+  const nouvelleCat: CategorieUI = {
+    id: nom.trim(), nom: nom.trim(),
+    estParDefaut: false,
+    frequence, essentialite, montantNiveau,
+    exclue: false,
+  };
+
+  this.categories.push(nouvelleCat);
+
+  // Chemins B et C : injecter dans la répartition et recalculer
+  if (this.chemin === 'ancienne' || this.chemin === 'simulation') {
+    // Score de la nouvelle catégorie
+    const score = (this.SCORES[`CUSTOM_${frequence}`] ?? 0)
+                + (this.SCORES[`CUSTOM_${essentialite}`] ?? 0)
+                + (this.SCORES[`CUSTOM_${montantNiveau}`] ?? 0);
+
+    // Score total actuel (lignes non exclues) + nouvelle catégorie
+    const lignesActuelles = (this.periodeSelectionnee?.lignes ?? [])
+      .filter(l => !this.categoriesExcluesBCIds.has(l.categorieId));
+    const totalPctActuel = lignesActuelles.reduce((s, l) => s + l.pourcentage, 0);
+
+    // On ajoute la nouvelle ligne dans periodeSelectionnee.lignes pour que
+    // recalculerRepartitionBC() la prenne en compte
+    const pctProvisoire = score; // sera renormalisé
+    this.periodeSelectionnee!.lignes = [
+      ...(this.periodeSelectionnee?.lignes ?? []),
+      {
+        categorieId: nouvelleCat.id,
+        nom: nouvelleCat.nom,
+        pourcentage: pctProvisoire,
+        montantAlloue: 0,
+      }
+    ];
+
+    this.recalculerRepartitionBC();
+  }
+
+  this.modalVisible     = false;
+  this.repartitionPrete = this.chemin === 'ancienne' || this.chemin === 'simulation'
+    ? this.repartition.length > 0
+    : false;
+}
   // ── Valider et créer ──────────────────────────────────────────
   private valider(): boolean {
     if (!this.form.dateDebut || !this.form.dateFin) { this.erreur = 'Les dates sont obligatoires.'; return false; }
-    if (this.form.dateFin <= this.form.dateDebut)   { this.erreur = 'La date de fin doit être après la date de début.'; return false; }
+    if (this.form.dateFin <= this.form.dateDebut)   { this.erreur = 'La date de fin doit être après le début.'; return false; }
     if (this.dureeCalculee < 7)                     { this.erreur = 'La période doit durer au minimum 7 jours.'; return false; }
     if (!this.form.budgetTotal || this.form.budgetTotal <= 0) { this.erreur = 'Le budget doit être positif.'; return false; }
     if (!this.repartitionPrete)                     { this.erreur = 'Calculez la répartition avant de valider.'; return false; }
     return true;
   }
 
-  creerPeriode() {
-  this.submitted = true;
-  this.erreur    = '';
+  creerPeriode(): void {
+    this.submitted = true;
+    this.erreur    = '';
 
-  // Bloquer si période active existante et statut ACTIF
-  if (this.dejaUnePeriodeActive && this.form.statut === 'ACTIF') {
-    this.erreur = 'Vous avez déjà une période active. Désactivez-la avant d\'en créer une nouvelle.';
-    return;
-  }
+    if (this.dejaUnePeriodeActive && this.form.statut === 'ACTIF') {
+      this.erreur = 'Vous avez déjà une période active. Désactivez-la avant d\'en créer une nouvelle.';
+      return;
+    }
     if (!this.valider()) return;
 
     this.loading = true;
-    const payload = {
+    this.periodeService.createPeriode({
       dateDebut:     this.form.dateDebut,
       dateFin:       this.form.dateFin,
       budgetTotal:   this.form.budgetTotal,
       statut:        this.form.statut,
       utilisateurId: this.userId,
       lignes:        this.repartition,
-    };
-
-    this.periodeService.createPeriode(payload).subscribe({
+    }).subscribe({
       next: () => { this.loading = false; this.router.navigate(['/periodes'], { queryParams: { created: '1' } }); },
       error: err => { this.loading = false; this.erreur = err.error?.message || 'Erreur lors de la création.'; }
     });
   }
+  // ── Catégories perso excluables (chemins B et C) ──────────────
 
-  getEditKeys(): string[] { return Object.keys(this.editValues); }
+// Catégories perso existantes dans la répartition sélectionnée
+get categoriesPersoRepartition(): { categorieId: string; nom: string; exclue: boolean }[] {
+  return this.repartition
+    .filter(l => !this.QUESTIONS_DEFAULT[l.categorieId])
+    .map(l => ({
+      categorieId: l.categorieId,
+      nom: l.nom,
+      exclue: this.categoriesExcluesBCIds.has(l.categorieId),
+    }));
+}
+
+// Set des IDs exclus pour les chemins B et C
+categoriesExcluesBCIds: Set<string> = new Set();
+
+toggleExclureBC(categorieId: string): void {
+  if (this.categoriesExcluesBCIds.has(categorieId)) {
+    this.categoriesExcluesBCIds.delete(categorieId);
+  } else {
+    this.categoriesExcluesBCIds.add(categorieId);
+  }
+  this.recalculerRepartitionBC();
+}
+
+// Recalcule les pourcentages après exclusion dans B et C
+private recalculerRepartitionBC(): void {
+  if (!this.periodeSelectionnee) return;
+
+  const lignesFiltrees = (this.periodeSelectionnee.lignes ?? [])
+    .filter(l => !this.categoriesExcluesBCIds.has(l.categorieId));
+
+  const totalPct = lignesFiltrees.reduce((s, l) => s + l.pourcentage, 0);
+
+  this.repartition = lignesFiltrees.map(l => {
+    const pct = totalPct > 0 ? Math.round(l.pourcentage * 1000 / totalPct) / 10 : 0;
+    return {
+      categorieId:   l.categorieId,
+      nom:           l.nom,
+      pourcentage:   pct,
+      montantAlloue: Math.round(pct * (this.form.budgetTotal ?? 0)) / 100,
+    };
+  }).sort((a, b) => b.pourcentage - a.pourcentage);
+
+  this.manualMode = false;
+  this.editMode   = false;
+}
 }

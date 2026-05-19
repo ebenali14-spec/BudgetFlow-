@@ -1,6 +1,5 @@
 <div class="bfc-page">
 
-  <!-- ── BACK ── -->
   <a routerLink="/periodes" class="bfc-back">
     <i class="bi bi-arrow-left"></i> Retour
   </a>
@@ -15,22 +14,18 @@
       <i class="bi bi-exclamation-triangle-fill"></i> {{ erreur }}
     </div>
   }
-  @if (dejaUnePeriodeActive && form.statut === 'ACTIF') {
-  <div class="bfc-alert-warn">
-    <i class="bi bi-exclamation-triangle-fill"></i>
-    Vous avez déjà une période <strong>active</strong>. 
-    Pour en créer une nouvelle active, désactivez d'abord l'existante.
-    Vous pouvez toujours créer une <strong>simulation</strong>.
-  </div>
-}
 
-  <!-- ══════════════════════════════════════════════════════════
-       ZONE 1 — INFOS GÉNÉRALES
-  ══════════════════════════════════════════════════════════ -->
+  @if (dejaUnePeriodeActive && form.statut === 'ACTIF') {
+    <div class="bfc-alert-warn">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+      Vous avez déjà une période <strong>active</strong>.
+      Désactivez-la d'abord ou créez une <strong>simulation</strong>.
+    </div>
+  }
+
   <div class="bfc-card">
     <div class="bfc-section-label">Informations de base</div>
 
-    <!-- Statut -->
     <div class="bfc-field">
       <div class="bfc-label">Type de période</div>
       <div class="bfc-statut-row">
@@ -45,7 +40,6 @@
       </div>
     </div>
 
-    <!-- Dates -->
     <div class="bfc-row-2">
       <div class="bfc-field">
         <div class="bfc-label">Date de début</div>
@@ -63,13 +57,11 @@
 
     @if (dureeCalculee > 0) {
       <div class="bfc-duree" [class.bfc-duree-warn]="dureeCalculee < 7">
-        <i class="bi bi-hourglass-split"></i>
-        {{ dureeCalculee }} jours
+        <i class="bi bi-hourglass-split"></i> {{ dureeCalculee }} jours
         @if (dureeCalculee < 7) { <span>— minimum 7 jours requis</span> }
       </div>
     }
 
-    <!-- Budget -->
     <div class="bfc-field">
       <div class="bfc-label">Budget total</div>
       <div class="bfc-addon-wrap">
@@ -84,224 +76,380 @@
     </div>
   </div>
 
-  <!-- ══════════════════════════════════════════════════════════
-       ZONE 2 — PROFIL + QUESTIONS
-  ══════════════════════════════════════════════════════════ -->
-  <div class="bfc-card">
-    <div class="bfc-section-label">Questionnaire de répartition</div>
+  @if (infosCompletes && chemin === 'choix') {
+    <div class="bfc-card">
+      <div class="bfc-section-label">Comment souhaitez-vous définir votre répartition ?</div>
+      <div class="bfc-chemin-grid">
 
-    <!-- Profil -->
+        <button class="bfc-chemin-card" (click)="choisirChemin('questionnaire')">
+          <div class="bfc-chemin-icon">🧠</div>
+          <div class="bfc-chemin-titre">Questionnaire</div>
+          <div class="bfc-chemin-desc">Répondez à quelques questions sur vos habitudes.</div>
+          <span class="bfc-chemin-arrow">→</span>
+        </button>
 
+        <button class="bfc-chemin-card"
+                [class.bfc-chemin-disabled]="periodesTerminees.length === 0"
+                (click)="periodesTerminees.length > 0 && choisirChemin('ancienne')">
+          <div class="bfc-chemin-icon">📋</div>
+          <div class="bfc-chemin-titre">Ancienne période</div>
+          <div class="bfc-chemin-desc">Réutilisez la répartition d'une période précédente.</div>
+          @if (periodesTerminees.length === 0) {
+            <span class="bfc-chemin-unavail">Aucune période terminée</span>
+          } @else { <span class="bfc-chemin-arrow">→</span> }
+        </button>
 
-    <!-- Grid questions -->
-    <div class="bfc-questions-grid">
+        <button class="bfc-chemin-card"
+                [class.bfc-chemin-disabled]="simulations.length === 0"
+                (click)="simulations.length > 0 && choisirChemin('simulation')">
+          <div class="bfc-chemin-icon">🧪</div>
+          <div class="bfc-chemin-titre">Depuis une simulation</div>
+          <div class="bfc-chemin-desc">Reprenez les pourcentages d'une simulation existante.</div>
+          @if (simulations.length === 0) {
+            <span class="bfc-chemin-unavail">Aucune simulation disponible</span>
+          } @else { <span class="bfc-chemin-arrow">→</span> }
+        </button>
 
-      @for (cat of categories; track cat.id) {
-        @if (!cat.exclue) {
-          <div class="bfc-q-card" [class.bfc-q-card-perso]="!cat.estParDefaut">
+      </div>
+    </div>
+  }
 
-            <div class="bfc-q-header">
-              <span class="bfc-q-title">
-                {{ cat.nom }}
-                @if (!cat.estParDefaut) { <span class="bfc-tag-perso">perso</span> }
-              </span>
-              <button class="bfc-btn-exclure" (click)="toggleExclure(cat)">
-                <i class="bi bi-dash-circle"></i>
-              </button>
+  @if (infosCompletes && chemin !== 'choix') {
+
+    <button class="bfc-btn-retour-choix" (click)="retourChoix()">
+      <i class="bi bi-arrow-left"></i> Changer de méthode
+    </button>
+
+    <!-- ══════════════════════════════════════════════════════════
+         CHEMIN A — QUESTIONNAIRE
+    ══════════════════════════════════════════════════════════ -->
+    @if (chemin === 'questionnaire') {
+      <div class="bfc-card">
+        <div class="bfc-section-label">Questionnaire de répartition</div>
+
+        <!-- ZONE CHIPS EXCLUSION PERSO — avant les questions -->
+@if (hasCategoresPerso) {
+            <div class="bfc-perso-exclusion">
+            <div class="bfc-perso-exclusion-label">
+              <i class="bi bi-sliders"></i>
+              Catégories personnalisées — cliquez pour exclure du budget
             </div>
-
-            <!-- Catégorie default : 1 question -->
-            @if (cat.estParDefaut) {
-              <div class="bfc-q-options">
-                @for (opt of QUESTIONS_DEFAULT[cat.id].options; track opt.v) {
-                  <button class="bfc-q-opt" [class.selected]="cat.reponse === opt.v"
-                          (click)="cat.reponse = opt.v; onReponseChange()">
-                    {{ opt.l }}
+            <div class="bfc-perso-chips">
+              @for (cat of categories; track cat.id) {
+                @if (!cat.estParDefaut) {
+                  <button class="bfc-perso-chip" [class.exclue]="cat.exclue"
+                          (click)="toggleExclure(cat)">
+                    @if (!cat.exclue) {
+                      <i class="bi bi-check-circle-fill"></i>
+                    } @else {
+                      <i class="bi bi-dash-circle"></i>
+                    }
+                    {{ cat.nom }}
                   </button>
                 }
-              </div>
-            }
-
-            <!-- Catégorie perso : 3 mini-questions -->
-            @if (!cat.estParDefaut) {
-              <div class="bfc-mini-q">
-                <div class="bfc-mini-label">Fréquence</div>
-                <div class="bfc-q-options">
-                  <button class="bfc-q-opt" [class.selected]="cat.frequence === 'RAREMENT'"
-                          (click)="cat.frequence = 'RAREMENT'; onReponseChange()">Rarement</button>
-                  <button class="bfc-q-opt" [class.selected]="cat.frequence === 'PARFOIS'"
-                          (click)="cat.frequence = 'PARFOIS'; onReponseChange()">Parfois</button>
-                  <button class="bfc-q-opt" [class.selected]="cat.frequence === 'SOUVENT'"
-                          (click)="cat.frequence = 'SOUVENT'; onReponseChange()">Souvent</button>
-                </div>
-              </div>
-              <div class="bfc-mini-q">
-                <div class="bfc-mini-label">Essentialité</div>
-                <div class="bfc-q-options">
-                  <button class="bfc-q-opt" [class.selected]="cat.essentialite === 'OPTIONNELLE'"
-                          (click)="cat.essentialite = 'OPTIONNELLE'; onReponseChange()">Optionnelle</button>
-                  <button class="bfc-q-opt" [class.selected]="cat.essentialite === 'UTILE'"
-                          (click)="cat.essentialite = 'UTILE'; onReponseChange()">Utile</button>
-                  <button class="bfc-q-opt" [class.selected]="cat.essentialite === 'ESSENTIELLE'"
-                          (click)="cat.essentialite = 'ESSENTIELLE'; onReponseChange()">Essentielle</button>
-                </div>
-              </div>
-              <div class="bfc-mini-q">
-                <div class="bfc-mini-label">Montant estimé</div>
-                <div class="bfc-q-options">
-                  <button class="bfc-q-opt" [class.selected]="cat.montantNiveau === 'FAIBLE'"
-                          (click)="cat.montantNiveau = 'FAIBLE'; onReponseChange()">&lt; 50 DT</button>
-                  <button class="bfc-q-opt" [class.selected]="cat.montantNiveau === 'MOYEN'"
-                          (click)="cat.montantNiveau = 'MOYEN'; onReponseChange()">50–150 DT</button>
-                  <button class="bfc-q-opt" [class.selected]="cat.montantNiveau === 'ELEVE'"
-                          (click)="cat.montantNiveau = 'ELEVE'; onReponseChange()">&gt; 150 DT</button>
-                </div>
-              </div>
-            }
-
-          </div>
-        }
-      }
-
-      <!-- Catégories exclues (chips) -->
-      @for (cat of categories; track cat.id) {
-        @if (cat.exclue) {
-          <div class="bfc-q-card bfc-q-exclue">
-            <div class="bfc-q-header">
-              <span class="bfc-q-title" style="opacity:.5">{{ cat.nom }}</span>
-              <button class="bfc-btn-inclure" (click)="toggleExclure(cat)">
-                <i class="bi bi-plus-circle"></i> Inclure
-              </button>
+              }
             </div>
           </div>
         }
-      }
 
-    </div>
+        <div class="bfc-questions-grid">
 
-    <!-- Bouton ajouter catégorie -->
-    <button class="bfc-btn-add" (click)="ouvrirModal()">
-      <i class="bi bi-plus-lg"></i> Ajouter une catégorie personnalisée
-    </button>
+          @for (cat of categories; track cat.id) {
+            @if (!cat.exclue) {
+              <div class="bfc-q-card" [class.bfc-q-card-perso]="!cat.estParDefaut">
 
-    <!-- Bouton calculer -->
-    <button class="bfc-btn-primary bfc-btn-full"
-            [disabled]="!toutesRepondues"
-            (click)="calculerRepartition()" style="margin-top: 1rem;">
-      <i class="bi bi-calculator"></i> Calculer la répartition
-    </button>
+                <div class="bfc-q-header">
+                  <span class="bfc-q-title">
+                    {{ cat.nom }}
+                    @if (!cat.estParDefaut) { <span class="bfc-tag-perso">perso</span> }
+                  </span>
+                  @if (cat.estParDefaut) {
+                    <button class="bfc-btn-exclure" (click)="toggleExclure(cat)"
+                            title="Exclure du budget">
+                      <i class="bi bi-dash-circle"></i>
+                    </button>
+                  }
+                </div>
 
-  </div>
+                @if (cat.estParDefaut) {
+                  <div class="bfc-q-options">
+                    @for (opt of QUESTIONS_DEFAULT[cat.id].options; track opt.v) {
+                      <button class="bfc-q-opt" [class.selected]="cat.reponse === opt.v"
+                              (click)="cat.reponse = opt.v; onReponseChange()">
+                        {{ opt.l }}
+                      </button>
+                    }
+                  </div>
+                }
 
-  <!-- ══════════════════════════════════════════════════════════
-       ZONE 3 — RÉPARTITION
-  ══════════════════════════════════════════════════════════ -->
-  @if (repartitionPrete) {
-    <div class="bfc-card">
+                @if (!cat.estParDefaut) {
+                  <div class="bfc-mini-q">
+                    <div class="bfc-mini-label">Fréquence</div>
+                    <div class="bfc-q-options">
+                      <button class="bfc-q-opt" [class.selected]="cat.frequence === 'RAREMENT'"
+                              (click)="cat.frequence = 'RAREMENT'; onReponseChange()">Rarement</button>
+                      <button class="bfc-q-opt" [class.selected]="cat.frequence === 'PARFOIS'"
+                              (click)="cat.frequence = 'PARFOIS'; onReponseChange()">Parfois</button>
+                      <button class="bfc-q-opt" [class.selected]="cat.frequence === 'SOUVENT'"
+                              (click)="cat.frequence = 'SOUVENT'; onReponseChange()">Souvent</button>
+                    </div>
+                  </div>
+                  <div class="bfc-mini-q">
+                    <div class="bfc-mini-label">Essentialité</div>
+                    <div class="bfc-q-options">
+                      <button class="bfc-q-opt" [class.selected]="cat.essentialite === 'OPTIONNELLE'"
+                              (click)="cat.essentialite = 'OPTIONNELLE'; onReponseChange()">Optionnelle</button>
+                      <button class="bfc-q-opt" [class.selected]="cat.essentialite === 'UTILE'"
+                              (click)="cat.essentialite = 'UTILE'; onReponseChange()">Utile</button>
+                      <button class="bfc-q-opt" [class.selected]="cat.essentialite === 'ESSENTIELLE'"
+                              (click)="cat.essentialite = 'ESSENTIELLE'; onReponseChange()">Essentielle</button>
+                    </div>
+                  </div>
+                  <div class="bfc-mini-q">
+                    <div class="bfc-mini-label">Montant estimé</div>
+                    <div class="bfc-q-options">
+                      <button class="bfc-q-opt" [class.selected]="cat.montantNiveau === 'FAIBLE'"
+                              (click)="cat.montantNiveau = 'FAIBLE'; onReponseChange()">&lt; 50 DT</button>
+                      <button class="bfc-q-opt" [class.selected]="cat.montantNiveau === 'MOYEN'"
+                              (click)="cat.montantNiveau = 'MOYEN'; onReponseChange()">50–150 DT</button>
+                      <button class="bfc-q-opt" [class.selected]="cat.montantNiveau === 'ELEVE'"
+                              (click)="cat.montantNiveau = 'ELEVE'; onReponseChange()">&gt; 150 DT</button>
+                    </div>
+                  </div>
+                }
 
-      <div class="bfc-rep-header">
-        <div style="display:flex;align-items:center;gap:8px">
-          <div class="bfc-section-label" style="margin:0">Répartition</div>
-          @if (manualMode) { <span class="bfc-badge-manuel">modifié manuellement</span> }
+              </div>
+            }
+          }
+
+          @for (cat of categories; track cat.id) {
+            @if (cat.exclue && cat.estParDefaut) {
+              <div class="bfc-q-card bfc-q-exclue">
+                <div class="bfc-q-header">
+                  <span class="bfc-q-title" style="opacity:.45">{{ cat.nom }}</span>
+                  <button class="bfc-btn-inclure" (click)="toggleExclure(cat)">
+                    <i class="bi bi-plus-circle"></i> Inclure
+                  </button>
+                </div>
+              </div>
+            }
+          }
+
         </div>
-        @if (!editMode) {
-          <button class="bfc-btn-edit-mode" (click)="ouvrirEditMode()">
-            ✏ Modifier manuellement
-          </button>
-        } @else {
-          <button class="bfc-btn-edit-mode active" (click)="fermerEditMode()">
-            ✕ Fermer
-          </button>
-        }
+
+        <button class="bfc-btn-add" (click)="ouvrirModal()">
+          <i class="bi bi-plus-lg"></i> Ajouter une catégorie personnalisée
+        </button>
+
+        <button class="bfc-btn-primary bfc-btn-full" style="margin-top:1rem"
+                [disabled]="!toutesRepondues" (click)="calculerRepartition()">
+          <i class="bi bi-calculator"></i> Calculer la répartition
+        </button>
       </div>
+    }
 
-      <!-- MODE LECTURE : barres -->
-      @if (!editMode) {
-        <div class="bfc-bars">
-          @for (ligne of repartition; track ligne.categorieId) {
-            <div class="bfc-bar-row">
-              <span class="bfc-bar-label">{{ ligne.nom }}</span>
-              <div class="bfc-bar-track">
-                <div class="bfc-bar-fill"
-                     [style.width.%]="ligne.pourcentage"
-                     [style.background]="couleurCategorie(ligne.categorieId)"></div>
+    <!-- ══════════════════════════════════════════════════════════
+         CHEMIN B — ANCIENNE PÉRIODE
+    ══════════════════════════════════════════════════════════ -->
+    @if (chemin === 'ancienne') {
+      <div class="bfc-card">
+        <div class="bfc-section-label">Choisir une période terminée</div>
+        <div class="bfc-periode-list">
+          @for (p of periodesTerminees; track p.id) {
+            <div class="bfc-periode-item"
+                 [class.bfc-periode-selected]="periodeSelectionnee?.id === p.id"
+                 (click)="selectionnerPeriode(p)">
+              <div class="bfc-periode-item-left">
+                <div class="bfc-periode-item-dates">{{ p.dateDebut }} → {{ p.dateFin }}</div>
+                <div class="bfc-periode-item-budget">
+                  {{ p.budgetTotal | number:'1.0-0' }} DT · {{ p.lignes?.length }} catégories
+                </div>
               </div>
-              <span class="bfc-bar-pct">{{ ligne.pourcentage }}%</span>
-              <span class="bfc-bar-montant">{{ ligne.montantAlloue | number:'1.0-0' }} DT</span>
-            </div>
-          }
-        </div>
-        <div class="bfc-status-line">Total : 100% — plan prêt</div>
-      }
-
-      <!-- MODE ÉDITION MANUELLE : sliders -->
-      @if (editMode) {
-        <div class="bfc-edit-rows">
-          @for (key of getEditKeys(); track key) {
-            <div class="bfc-edit-row">
-              <div class="bfc-edit-dot"
-                   [style.background]="couleurCategorie(repartition[0].categorieId)"></div>
-              <span class="bfc-edit-name">{{ key }}</span>
-              <input type="range" class="bfc-slider" min="0" max="100" step="0.5"
-                     [value]="editValues[key]"
-                     [class.over]="!totalEditOk && totalEdit > 100"
-                     (input)="onSliderChange(key, $any($event.target).value)" />
-              <input type="number" class="bfc-edit-input" min="0" max="100" step="0.5"
-                     [value]="editValues[key]"
-                     [class.error]="!totalEditOk && totalEdit > 100"
-                     (input)="onInputChange(key, $any($event.target).value)" />
+              @if (periodeSelectionnee?.id === p.id) {
+                <i class="bi bi-check-circle-fill bfc-periode-check"></i>
+              }
             </div>
           }
         </div>
 
-        <!-- Total indicator -->
-        <div class="bfc-total-indicator"
-             [class.ok]="totalEditOk"
-             [class.over]="!totalEditOk && totalEdit > 100"
-             [class.under]="!totalEditOk && totalEdit < 100">
-          <span>
-            @if (totalEditOk) { Total ✓ }
-            @else if (totalEdit > 100) { Dépassement de {{ (totalEdit - 100) | number:'1.0-1' }}% }
-            @else { Manque {{ (100 - totalEdit) | number:'1.0-1' }}% }
-          </span>
-          <span class="bfc-total-val">{{ totalEdit }}%</span>
+        @if (periodeSelectionnee && categoriesPersoRepartition.length > 0) {
+          <div class="bfc-perso-exclusion" style="margin-top:1rem">
+            <div class="bfc-perso-exclusion-label">
+              <i class="bi bi-sliders"></i>
+              Catégories personnalisées — cliquez pour exclure du budget
+            </div>
+            <div class="bfc-perso-chips">
+              @for (cat of categoriesPersoRepartition; track cat.categorieId) {
+                <button class="bfc-perso-chip" [class.exclue]="cat.exclue"
+                        (click)="toggleExclureBC(cat.categorieId)">
+                  @if (!cat.exclue) {
+                    <i class="bi bi-check-circle-fill"></i>
+                  } @else {
+                    <i class="bi bi-dash-circle"></i>
+                  }
+                  {{ cat.nom }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        <button class="bfc-btn-add" style="margin-top:1rem" (click)="ouvrirModal()">
+          <i class="bi bi-plus-lg"></i> Ajouter une catégorie personnalisée
+        </button>
+      </div>
+    }
+
+    <!-- ══════════════════════════════════════════════════════════
+         CHEMIN C — SIMULATION
+    ══════════════════════════════════════════════════════════ -->
+    @if (chemin === 'simulation') {
+      <div class="bfc-card">
+        <div class="bfc-section-label">Choisir une simulation</div>
+        <div class="bfc-periode-list">
+          @for (p of simulations; track p.id) {
+            <div class="bfc-periode-item"
+                 [class.bfc-periode-selected]="periodeSelectionnee?.id === p.id"
+                 (click)="selectionnerPeriode(p)">
+              <div class="bfc-periode-item-left">
+                <div class="bfc-periode-item-dates">{{ p.dateDebut }} → {{ p.dateFin }}</div>
+                <div class="bfc-periode-item-budget">
+                  {{ p.budgetTotal | number:'1.0-0' }} DT · {{ p.lignes?.length }} catégories
+                </div>
+              </div>
+              @if (periodeSelectionnee?.id === p.id) {
+                <i class="bi bi-check-circle-fill bfc-periode-check"></i>
+              }
+            </div>
+          }
         </div>
 
-        <div class="bfc-edit-actions">
-          <button class="bfc-btn-reset-auto" (click)="resetAuto()">↺ Recalculer auto</button>
-          <button class="bfc-btn-apply" [disabled]="!totalEditOk" (click)="appliquerManuel()">
-            ✓ Appliquer
-          </button>
-        </div>
-      }
+        @if (periodeSelectionnee && categoriesPersoRepartition.length > 0) {
+          <div class="bfc-perso-exclusion" style="margin-top:1rem">
+            <div class="bfc-perso-exclusion-label">
+              <i class="bi bi-sliders"></i>
+              Catégories personnalisées — cliquez pour exclure du budget
+            </div>
+            <div class="bfc-perso-chips">
+              @for (cat of categoriesPersoRepartition; track cat.categorieId) {
+                <button class="bfc-perso-chip" [class.exclue]="cat.exclue"
+                        (click)="toggleExclureBC(cat.categorieId)">
+                  @if (!cat.exclue) {
+                    <i class="bi bi-check-circle-fill"></i>
+                  } @else {
+                    <i class="bi bi-dash-circle"></i>
+                  }
+                  {{ cat.nom }}
+                </button>
+              }
+            </div>
+          </div>
+        }
 
-      <!-- Actions finales -->
-      @if (!editMode) {
-        <div class="bfc-form-actions">
-          <a routerLink="/periodes" class="bfc-btn-secondary">
-            <i class="bi bi-x-lg"></i> Annuler
-          </a>
-          <button class="bfc-btn-primary" (click)="creerPeriode()" [disabled]="loading">
-            @if (loading) { <span class="bfc-spinner"></span> Création... }
-            @else { <i class="bi bi-check-lg"></i> Valider et créer }
-          </button>
-        </div>
-      }
+        <button class="bfc-btn-add" style="margin-top:1rem" (click)="ouvrirModal()">
+          <i class="bi bi-plus-lg"></i> Ajouter une catégorie personnalisée
+        </button>
+      </div>
+    }
 
-    </div>
+    <!-- ══════════════════════════════════════════════════════════
+         ZONE RÉPARTITION (commune aux 3 chemins)
+    ══════════════════════════════════════════════════════════ -->
+    @if (repartitionPrete) {
+      <div class="bfc-card">
+
+        <div class="bfc-rep-header">
+          <div style="display:flex;align-items:center;gap:8px">
+            <div class="bfc-section-label" style="margin:0">Répartition</div>
+            @if (manualMode) { <span class="bfc-badge-manuel">modifié manuellement</span> }
+          </div>
+          @if (!editMode) {
+            <button class="bfc-btn-edit-mode" (click)="ouvrirEditMode()">✏ Modifier manuellement</button>
+          } @else {
+            <button class="bfc-btn-edit-mode active" (click)="fermerEditMode()">✕ Fermer</button>
+          }
+        </div>
+
+        @if (!editMode) {
+          <div class="bfc-bars">
+            @for (ligne of repartition; track ligne.categorieId) {
+              <div class="bfc-bar-row">
+                <span class="bfc-bar-label">{{ ligne.nom }}</span>
+                <div class="bfc-bar-track">
+                  <div class="bfc-bar-fill"
+                       [style.width.%]="ligne.pourcentage"
+                       [style.background]="couleurCategorie(ligne.categorieId)"></div>
+                </div>
+                <span class="bfc-bar-pct">{{ ligne.pourcentage }}%</span>
+                <span class="bfc-bar-montant">{{ ligne.montantAlloue | number:'1.0-0' }} DT</span>
+              </div>
+            }
+          </div>
+          <div class="bfc-status-line">Total : 100% — plan prêt</div>
+        }
+
+        @if (editMode) {
+          <div class="bfc-edit-rows">
+            @for (key of getEditKeys(); track key) {
+              <div class="bfc-edit-row">
+                <div class="bfc-edit-dot"
+                     [style.background]="couleurCategorie(repartition[0]?.categorieId ?? '')"></div>
+                <span class="bfc-edit-name">{{ key }}</span>
+                <input type="range" class="bfc-slider" min="0" max="100" step="0.5"
+                       [value]="editValues[key]"
+                       [class.over]="!totalEditOk && totalEdit > 100"
+                       (input)="onSliderChange(key, $any($event.target).value)" />
+                <input type="number" class="bfc-edit-input" min="0" max="100" step="0.5"
+                       [value]="editValues[key]"
+                       [class.error]="!totalEditOk && totalEdit > 100"
+                       (input)="onInputChange(key, $any($event.target).value)" />
+              </div>
+            }
+          </div>
+          <div class="bfc-total-indicator"
+               [class.ok]="totalEditOk"
+               [class.over]="!totalEditOk && totalEdit > 100"
+               [class.under]="!totalEditOk && totalEdit < 100">
+            <span>
+              @if (totalEditOk) { Total ✓ }
+              @else if (totalEdit > 100) { Dépassement de {{ (totalEdit - 100) | number:'1.0-1' }}% }
+              @else { Manque {{ (100 - totalEdit) | number:'1.0-1' }}% }
+            </span>
+            <span class="bfc-total-val">{{ totalEdit }}%</span>
+          </div>
+          <div class="bfc-edit-actions">
+            <button class="bfc-btn-reset-auto" (click)="resetAuto()">↺ Recalculer auto</button>
+            <button class="bfc-btn-apply" [disabled]="!totalEditOk" (click)="appliquerManuel()">
+              ✓ Appliquer
+            </button>
+          </div>
+        }
+
+        @if (!editMode) {
+          <div class="bfc-form-actions">
+            <a routerLink="/periodes" class="bfc-btn-secondary">
+              <i class="bi bi-x-lg"></i> Annuler
+            </a>
+            <button class="bfc-btn-primary" (click)="creerPeriode()" [disabled]="loading">
+              @if (loading) { <span class="bfc-spinner"></span> Création... }
+              @else { <i class="bi bi-check-lg"></i> Valider et créer }
+            </button>
+          </div>
+        }
+
+      </div>
+    }
+
   }
 
 </div>
 
-<!-- ══════════════════════════════════════════════════════════
-     MODAL — Ajouter catégorie perso
-══════════════════════════════════════════════════════════ -->
 @if (modalVisible) {
   <div class="bfc-overlay" (click)="fermerModal()">
     <div class="bfc-modal" (click)="$event.stopPropagation()">
 
       <h2 class="bfc-modal-title">Nouvelle catégorie</h2>
-      <p class="bfc-modal-sub">Le score sera calculé selon vos réponses et recalibré avec les autres catégories.</p>
+      <p class="bfc-modal-sub">Le score sera calculé selon vos réponses.</p>
 
       @if (modalErreur) {
         <div class="bfc-alert-error" style="margin-bottom:1rem">{{ modalErreur }}</div>
@@ -312,7 +460,7 @@
              placeholder="ex: Abonnements, Animaux…" style="margin-bottom:1.2rem" />
 
       <div class="bfc-mini-q">
-        <div class="bfc-mini-label">À quelle fréquence dépensez-vous dans cette catégorie ?</div>
+        <div class="bfc-mini-label">Fréquence</div>
         <div class="bfc-q-options">
           <button class="bfc-q-opt" [class.selected]="nouvelleCategorie.frequence === 'RAREMENT'"
                   (click)="nouvelleCategorie.frequence = 'RAREMENT'">Rarement</button>
@@ -324,7 +472,7 @@
       </div>
 
       <div class="bfc-mini-q">
-        <div class="bfc-mini-label">Est-ce une dépense essentielle ou optionnelle ?</div>
+        <div class="bfc-mini-label">Essentialité</div>
         <div class="bfc-q-options">
           <button class="bfc-q-opt" [class.selected]="nouvelleCategorie.essentialite === 'OPTIONNELLE'"
                   (click)="nouvelleCategorie.essentialite = 'OPTIONNELLE'">Optionnelle</button>
@@ -336,7 +484,7 @@
       </div>
 
       <div class="bfc-mini-q">
-        <div class="bfc-mini-label">Quel montant mensuel estimez-vous ?</div>
+        <div class="bfc-mini-label">Montant estimé</div>
         <div class="bfc-q-options">
           <button class="bfc-q-opt" [class.selected]="nouvelleCategorie.montantNiveau === 'FAIBLE'"
                   (click)="nouvelleCategorie.montantNiveau = 'FAIBLE'">Faible (&lt; 50 DT)</button>

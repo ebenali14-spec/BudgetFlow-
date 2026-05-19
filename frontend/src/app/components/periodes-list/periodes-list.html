@@ -118,14 +118,8 @@
           <!-- Actions -->
           <div class="bf-card-actions">
             <a [routerLink]="['/periodes/edit', p.id]" class="bf-btn-edit">
-              <i class="bi bi-pencil"></i> Modifier
+              <i class="bi bi-pencil"></i> Consulter
             </a>
-            <button class="bf-btn-deactivate"
-                    [disabled]="p.statut !== 'ACTIF'"
-                    (click)="ouvrirDesactivation(p)"
-                    [title]="p.statut !== 'ACTIF' ? 'Non disponible' : 'Désactiver'">
-              <i class="bi bi-slash-circle"></i> Désactiver
-            </button>
           </div>
 
         </div>
