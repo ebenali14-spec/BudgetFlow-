@@ -50,7 +50,8 @@ Prérequis : Node.js, Java 17, PostgreSQL.
    ```
    L'API est disponible sur http://localhost:8090.
 
-## Auteure
+## Auteures
 
 **Eya Benali**
+
 **Arwa Barnat**
