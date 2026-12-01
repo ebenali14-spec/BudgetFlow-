@@ -53,3 +53,4 @@ Prérequis : Node.js, Java 17, PostgreSQL.
 ## Auteure
 
 **Eya Benali**
+**Arwa Barnat**
